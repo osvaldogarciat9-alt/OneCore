@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Panel Administrativo | OneCore</title>
+
+  <!-- Bootstrap & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <script src="https://cdn.jsdelivr.net/npm/pouchdb@8.0.1/dist/pouchdb.min.js"></script>
+
+  <style>
+    body {
+      background-color: #f5f7fb;
+      font-family: 'Segoe UI', sans-serif;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .sidebar {
+      background: linear-gradient(180deg, #0d47a1, #1976d2);
+      color: white;
+      width: 250px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px 0;
+    }
+    .sidebar h2 { text-align: center; font-size: 1.5rem; font-weight: bold; }
+    .sidebar ul { list-style: none; padding: 0; margin-top: 30px; }
+    .sidebar ul li {
+      padding: 15px 25px; cursor: pointer; display: flex; align-items: center; gap: 10px;
+      transition: background 0.3s;
+    }
+    .sidebar ul li:hover, .sidebar ul li.active { background: rgba(255,255,255,0.2); }
+    .sidebar ul li i { font-size: 1.2rem; }
+    .sidebar .logout { text-align: center; padding: 15px; background: rgba(255,255,255,0.15); cursor: pointer; }
+
+    .main { flex-grow: 1; overflow-y: auto; padding: 30px; }
+    .header { display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; }
+    .header h1 { color:#0d47a1; font-weight:bold; }
+    .card { border:none; border-radius:12px; box-shadow:0 4px 8px rgba(0,0,0,0.1); }
+    .table th { background-color:#1976d2; color:white; }
+    .btn-primary { background-color:#1565c0; border:none; }
+    .btn-primary:hover { background-color:#0d47a1; }
+    footer { text-align:center; font-size:0.9rem; color:#777; margin-top:20px; }
+  </style>
+</head>
+<body>
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div>
+      <h2>OneCore Admin</h2>
+      <ul>
+        <li class="active"><i class="bi bi-speedometer2"></i> Dashboard</li>
+        <li><i class="bi bi-people"></i> Usuarios</li>
+        <li><i class="bi bi-list-check"></i> Tareas</li>
+        <li><i class="bi bi-gear"></i> Configuración</li>
+      </ul>
+    </div>
+    <div class="logout" onclick="cerrarSesion()">
+      <i class="bi bi-box-arrow-right"></i> Cerrar sesión
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main">
+    <div class="header">
+      <h1>Panel Administrativo</h1>
+      <span class="text-muted">Bienvenido al sistema OneCore</span>
+    </div>
+
+    <!-- DASHBOARD -->
+    <section id="dashboard">
+      <div class="row g-4">
+        <div class="col-md-4">
+          <div class="card p-3 text-center">
+            <i class="bi bi-person-badge fs-1 text-primary"></i>
+            <h5 class="mt-2">Usuarios registrados</h5>
+            <h3 id="totalUsuarios">0</h3>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card p-3 text-center">
+            <i class="bi bi-list-task fs-1 text-success"></i>
+            <h5 class="mt-2">Tareas registradas</h5>
+            <h3 id="totalTareas">0</h3>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card p-3 text-center">
+            <i class="bi bi-gear-wide-connected fs-1 text-info"></i>
+            <h5 class="mt-2">Sistema activo</h5>
+            <h3>100%</h3>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- USUARIOS -->
+    <section id="usuarios" class="d-none">
+      <div class="card p-4 mt-3">
+        <h3 class="text-primary mb-4"><i class="bi bi-people"></i> Gestión de Usuarios</h3>
+        <form id="formContacto">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <input type="text" class="form-control" id="nombre" placeholder="Nombre completo" required>
+            </div>
+            <div class="col-md-4">
+              <input type="email" class="form-control" id="email" placeholder="Correo electrónico" required>
+            </div>
+            <div class="col-md-4">
+              <input type="text" class="form-control" id="mensaje" placeholder="Dirección" required>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary mt-3 w-100">Agregar Usuario</button>
+        </form>
+
+        <table class="table table-striped mt-4" id="tablaContactos">
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Correo</th>
+              <th>Dirección</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAREAS -->
+    <section id="tareas" class="d-none">
+      <div class="card p-4 mt-3">
+        <h3 class="text-primary mb-4"><i class="bi bi-list-check"></i> Gestión de Tareas</h3>
+        <form id="formTareas">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <input type="text" class="form-control" id="tituloTarea" placeholder="Título de la tarea" required>
+            </div>
+            <div class="col-md-4">
+              <input type="text" class="form-control" id="descripcionTarea" placeholder="Descripción" required>
+            </div>
+            <div class="col-md-4">
+              <select id="estadoTarea" class="form-select">
+                <option value="Pendiente">Pendiente</option>
+                <option value="En progreso">En progreso</option>
+                <option value="Completada">Completada</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary mt-3 w-100">Agregar Tarea</button>
+        </form>
+
+        <table class="table table-striped mt-4" id="tablaTareas">
+          <thead>
+            <tr>
+              <th>Título</th>
+              <th>Descripción</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CONFIGURACIÓN -->
+    <section id="config" class="d-none">
+      <div class="card p-4 mt-3">
+        <h3 class="text-primary mb-3"><i class="bi bi-gear"></i> Configuración del sistema</h3>
+        <p>Aquí puedes personalizar o eliminar datos del sistema.</p>
+        <button class="btn btn-danger" id="btnReset">🗑️ Borrar todos los datos</button>
+      </div>
+    </section>
+
+    <footer>
+      <p>© 2025 OneCore | Panel Administrativo</p>
+    </footer>
+  </div>
+
+  <!-- JS FUNCIONAL -->
+  <script>
+    const dbUsuarios = new PouchDB('contactos_db');
+    const dbTareas = new PouchDB('tareas_db');
+
+    // Mostrar secciones y marcar activo
+    function mostrarSeccion(id, liElemento) {
+      document.querySelectorAll('section').forEach(s => s.classList.add('d-none'));
+      const target = document.getElementById(id);
+      if (target) target.classList.remove('d-none');
+      document.querySelectorAll('.sidebar ul li').forEach(li => li.classList.remove('active'));
+      if (liElemento) liElemento.classList.add('active');
+    }
+
+    // --- USUARIOS ---
+    async function guardarContacto(e) {
+      e.preventDefault();
+      try {
+        const nombreEl = document.getElementById('nombre');
+        const emailEl  = document.getElementById('email');
+        const mensajeEl = document.getElementById('mensaje');
+
+        const nombre = nombreEl.value.trim();
+        const email = emailEl.value.trim();
+        const mensaje = mensajeEl.value.trim();
+
+        if (!nombre || !email || !mensaje) {
+          alert('Por favor completa todos los campos');
+          return;
+        }
+
+        await dbUsuarios.put({
+          _id: new Date().toISOString(),
+          nombre, email, mensaje
+        });
+
+        e.target.reset();
+        await cargarContactos();
+        await actualizarEstadisticas();
+        alert('Usuario agregado correctamente ✅');
+      } catch (err) {
+        console.error('Error guardando usuario:', err);
+        alert('Ocurrió un error al guardar el usuario. Revisa la consola.');
+      }
+    }
+
+    async function cargarContactos() {
+      try {
+        const result = await dbUsuarios.allDocs({ include_docs: true, descending: true });
+        const tbody = document.querySelector('#tablaContactos tbody');
+        tbody.innerHTML = '';
+        result.rows.forEach(r => {
+          const c = r.doc;
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${escapeHtml(c.nombre)}</td>
+            <td>${escapeHtml(c.email)}</td>
+            <td>${escapeHtml(c.mensaje)}</td>
+            <td>
+              <button class="btn btn-warning btn-sm me-1" onclick="editarContactoPrompt('${c._id}')">Editar</button>
+              <button class="btn btn-danger btn-sm" onclick="eliminarContacto('${c._id}')">Eliminar</button>
+            </td>`;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        console.error('Error cargando usuarios:', err);
+      }
+    }
+
+    async function eliminarContacto(id) {
+      if (!confirm('¿Deseas eliminar este usuario?')) return;
+      try {
+        const doc = await dbUsuarios.get(id);
+        await dbUsuarios.remove(doc);
+        await cargarContactos();
+        await actualizarEstadisticas();
+      } catch (err) {
+        console.error('Error eliminando usuario:', err);
+        alert('No se pudo eliminar el usuario.');
+      }
+    }
+
+    async function editarContactoPrompt(id) {
+      try {
+        const doc = await dbUsuarios.get(id);
+        const nuevoNombre = prompt('Nombre', doc.nombre);
+        if (nuevoNombre === null) return;
+        const nuevoEmail = prompt('Correo', doc.email);
+        if (nuevoEmail === null) return;
+        const nuevaDireccion = prompt('Dirección', doc.mensaje);
+        if (nuevaDireccion === null) return;
+
+        doc.nombre = nuevoNombre.trim();
+        doc.email = nuevoEmail.trim();
+        doc.mensaje = nuevaDireccion.trim();
+        await dbUsuarios.put(doc);
+        await cargarContactos();
+      } catch (err) {
+        console.error('Error editando usuario:', err);
+        alert('No se pudo editar el usuario.');
+      }
+    }
+
+    // --- TAREAS ---
+    async function guardarTarea(e) {
+      e.preventDefault();
+      try {
+        const tituloEl = document.getElementById('tituloTarea');
+        const descripcionEl = document.getElementById('descripcionTarea');
+        const estadoEl = document.getElementById('estadoTarea');
+
+        const titulo = tituloEl.value.trim();
+        const descripcion = descripcionEl.value.trim();
+        const estado = estadoEl.value;
+
+        if (!titulo || !descripcion) {
+          alert('Por favor completa todos los campos de la tarea');
+          return;
+        }
+
+        await dbTareas.put({
+          _id: new Date().toISOString(),
+          titulo, descripcion, estado
+        });
+
+        e.target.reset();
+        await cargarTareas();
+        await actualizarEstadisticas();
+        alert('Tarea agregada ✅');
+      } catch (err) {
+        console.error('Error guardando tarea:', err);
+        alert('Ocurrió un error al guardar la tarea. Revisa la consola.');
+      }
+    }
+
+    async function cargarTareas() {
+      try {
+        const result = await dbTareas.allDocs({ include_docs: true, descending: true });
+        const tbody = document.querySelector('#tablaTareas tbody');
+        tbody.innerHTML = '';
+        result.rows.forEach(r => {
+          const t = r.doc;
+          const color =
+            t.estado === 'Pendiente' ? 'text-danger' :
+            t.estado === 'En progreso' ? 'text-warning' :
+            'text-success';
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${escapeHtml(t.titulo)}</td>
+            <td>${escapeHtml(t.descripcion)}</td>
+            <td class="${color} fw-bold">${escapeHtml(t.estado)}</td>
+            <td>
+              <button class="btn btn-success btn-sm me-1" onclick="cambiarEstadoPrompt('${t._id}')">Cambiar</button>
+              <button class="btn btn-danger btn-sm" onclick="eliminarTarea('${t._id}')">Eliminar</button>
+            </td>`;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        console.error('Error cargando tareas:', err);
+      }
+    }
+
+    async function eliminarTarea(id) {
+      if (!confirm('¿Deseas eliminar esta tarea?')) return;
+      try {
+        const doc = await dbTareas.get(id);
+        await dbTareas.remove(doc);
+        await cargarTareas();
+        await actualizarEstadisticas();
+      } catch (err) {
+        console.error('Error eliminando tarea:', err);
+        alert('No se pudo eliminar la tarea.');
+      }
+    }
+
+    async function cambiarEstadoPrompt(id) {
+      try {
+        const doc = await dbTareas.get(id);
+        const nuevo = prompt('Nuevo estado (Pendiente / En progreso / Completada):', doc.estado);
+        if (nuevo === null) return;
+        doc.estado = nuevo.trim();
+        await dbTareas.put(doc);
+        await cargarTareas();
+      } catch (err) {
+        console.error('Error cambiando estado:', err);
+        alert('No se pudo cambiar el estado.');
+      }
+    }
+
+    // --- CONFIGURACIÓN ---
+    async function resetDB() {
+      if (!confirm('¿Seguro que deseas eliminar todos los datos?')) return;
+      try {
+        await dbUsuarios.destroy();
+        await dbTareas.destroy();
+        window.location.reload();
+      } catch (err) {
+        console.error('Error al resetear BD:', err);
+        alert('No se pudo borrar las bases de datos.');
+      }
+    }
+
+    // --- CERRAR SESIÓN ---
+    function cerrarSesion() {
+      alert('Sesión cerrada correctamente ✅');
+      window.location.href = 'index.html'; // Redirige al index
+    }
+
+    // --- ESTADÍSTICAS ---
+    async function actualizarEstadisticas() {
+      try {
+        const usuarios = await dbUsuarios.allDocs();
+        const tareas = await dbTareas.allDocs();
+        document.getElementById('totalUsuarios').textContent = usuarios.total_rows;
+        document.getElementById('totalTareas').textContent = tareas.total_rows;
+      } catch (err) {
+        console.error('Error actualizando estadísticas:', err);
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str && str !== '') return '';
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    // --- Inicialización ---
+    document.addEventListener('DOMContentLoaded', () => {
+      const items = document.querySelectorAll('.sidebar ul li');
+      items.forEach((li, index) => {
+        li.addEventListener('click', () => {
+          if (index === 0) mostrarSeccion('dashboard', li);
+          else if (index === 1) mostrarSeccion('usuarios', li);
+          else if (index === 2) mostrarSeccion('tareas', li);
+          else mostrarSeccion('config', li);
+        });
+      });
+
+      const formContacto = document.getElementById('formContacto');
+      const formTareas = document.getElementById('formTareas');
+      const btnReset = document.getElementById('btnReset');
+
+      formContacto.addEventListener('submit', guardarContacto);
+      formTareas.addEventListener('submit', guardarTarea);
+      btnReset.addEventListener('click', resetDB);
+
+      mostrarSeccion('dashboard', items[0]);
+      cargarContactos();
+      cargarTareas();
+      actualizarEstadisticas();
+    });
+  </script>
+</body>
+</html>
+
+
